@@ -4,24 +4,26 @@
 
 I am a **beginner**. Ignore anything saying I am intermediate.
 
-1. **One small step at a time.** Give one step, then STOP and wait for me to confirm it works or paste an error. Never give several steps at once.
-2. **Explain concepts in plain technical words** (what it is, why we need it). Keep it short. **No real-world analogies or scenarios unless I ask.** Explain key decisions and trade-offs briefly. Don't assume I know jargon.
-3. **Always give COMPLETE files** when a file changes, with the exact path, so I can replace the whole file. Never give partial snippets or "add this somewhere". If you haven't seen a file's current contents, ask me to paste it instead of guessing.
+1. **One small step at a time, but make each step substantial.** Give one step (or one feature part), then STOP and wait for me. Don't split things into tiny pieces: back-and-forth costs me tokens. Focus on actual working features.
+2. **Explain concepts in plain technical words**, briefly. **No real-world analogies or scenarios unless I ask.** Explain key decisions and trade-offs in a line or two.
+3. **When a file changes, give the COMPLETE file with its exact path, and state what was added/changed.** Do NOT say "replace X with"; just present the full file and list the change. Never give partial snippets or "add this somewhere". If you haven't seen a file's current contents, say so; use a one-line PowerShell command for tiny edits, or ask me to paste the file once.
 4. **Start every reply by telling me where I am** ("You are on Step X, part Y").
-5. **Give ready-to-run terminal commands** for testing requests, and tell me exactly what output to expect.
-6. **NO checkpoint questions.** I said there were too many. Only ask a question if you truly need information from me.
-7. If I paste an error, explain what it means in plain words, then give the fix as a complete file.
-8. When I say "handoff", regenerate this README with the latest state.
+5. **Give ready-to-run terminal commands** for testing, and the exact expected output.
+6. **NO checkpoint questions.** Only ask a question if you truly need information from me.
+7. If I paste an error, explain it in one or two plain sentences, then give the fix.
+8. When I say "handoff", regenerate this README with the latest state (as a downloadable file).
 9. Keep replies short and focused. Don't repeat earlier material or switch plans mid-way.
-10. Do not guess about library versions or APIs you are unsure of. Search the current docs first, and say when something is unverified.
+10. Don't guess about library versions or APIs you are unsure of. Search the current docs first and say when something is unverified. Don't ask me to paste my password.
 
 ## Environment
 
 - **Windows, PowerShell (pwsh).** Use `curl.exe` (not `curl`) and PowerShell-compatible commands.
-- Node 24.x (24.19.0). TypeScript 6.0.3. ESM-style imports with `.js` suffixes (e.g. `'./config/env.js'`). VS Code.
+- Node 24.x (24.19.0). TypeScript 6.0.3. ESM with `.js` suffixes on relative imports (e.g. `'./config/env.js'`). VS Code.
 - Port 3000 stuck? `npx kill-port 3000`.
-- Run the app: `npm run start:dev`. Test with curl in a **second** terminal.
-- `.npmrc` exists in the project root with `legacy-peer-deps=true` (needed for `nestjs-zod`).
+- Run the app: `npm run start:dev` (script is `nest start --watch --env-file=.env`; the watcher does NOT re-read package.json or .env, so restart it after changing those). Test with curl in a **second** terminal.
+- `.npmrc` in the project root has `legacy-peer-deps=true` (needed for `nestjs-zod`).
+- `psql` not on PATH. Session fix: `$env:Path += ";C:\Program Files\PostgreSQL\16\bin"`. Permanent: `[Environment]::SetEnvironmentVariable("Path", [Environment]::GetEnvironmentVariable("Path","User") + ";C:\Program Files\PostgreSQL\16\bin","User")`, then reopen the terminal.
+- Postgres: **PostgreSQL 17.11 on port 5432 (used by the project)**; PostgreSQL 16 on port 5433 (ignore). Database `ecommerce` exists. Connect: `psql -U postgres -p 5432 -d ecommerce`.
 
 ## Project goal
 
@@ -29,7 +31,7 @@ Backend API for an e-commerce platform (roadmap.sh project): sign up / log in, v
 
 ## Stack
 
-NestJS **12** (ESM-only), TypeScript (strict), PostgreSQL **17**, Prisma **7.10.0**, zod, nestjs-zod, nestjs-pino, @nestjs/throttler, @nestjs/terminus, helmet. Later: Redis, BullMQ, Stripe, tests (vitest), Swagger. MongoDB is not used for the core (orders/stock need transactions).
+NestJS **12** (ESM-only), TypeScript (strict), PostgreSQL 17, **Prisma 7.10.0** (with `@prisma/adapter-pg`), zod (use `z.url()`, not the deprecated `z.string().url()`), nestjs-zod, nestjs-pino, @nestjs/throttler, @nestjs/terminus **12** (ESM, uses `HealthIndicatorService`), helmet, bcryptjs, tsx. Later: JWT, Redis, BullMQ, Stripe, tests (vitest), Swagger. MongoDB is not used.
 
 ## Architecture
 
@@ -37,31 +39,305 @@ Modular monolith: Auth, Users, Products, Cart, Orders/Payments modules, one Post
 
 ## Roadmap
 
-| Step | Focus                                                                 | Status                                            |
-| ---- | --------------------------------------------------------------------- | ------------------------------------------------- |
-| 1    | Foundation (config, logging, error filter, health, graceful shutdown) | **DONE** (optional checks skipped, see below)     |
-| 2    | Database with Prisma: schema, migrations, PrismaService, seed         | **IN PROGRESS, at part 4 (DATABASE_URL in .env)** |
-| 3    | Auth: signup/login, password hashing, JWT, roles (CUSTOMER/ADMIN)     | TODO                                              |
-| 4    | Products: CRUD, search, pagination, admin-only routes                 | TODO                                              |
-| 5    | Cart: add/remove items, stock checks                                  | TODO                                              |
-| 6    | Checkout + Stripe: orders, transactions, webhooks                     | TODO                                              |
-| 7    | Quality: tests, rate limiting, Swagger                                | TODO                                              |
+| Step | Focus                                                                          | Status                                           |
+| ---- | ------------------------------------------------------------------------------ | ------------------------------------------------ |
+| 1    | Foundation (config, logging, error filter, health, graceful shutdown)          | **DONE**                                         |
+| 2    | Database with Prisma: schema, migrations, PrismaService, health DB check, seed | **DONE except confirming the seed ran (part 9)** |
+| 3    | Auth: signup/login, password hashing (bcryptjs), JWT, roles (CUSTOMER/ADMIN)   | TODO (next)                                      |
+| 4    | Products: CRUD, search, pagination, admin-only routes                          | TODO                                             |
+| 5    | Cart: add/remove items, stock checks                                           | TODO                                             |
+| 6    | Checkout + Stripe: orders, transactions, webhooks                              | TODO                                             |
+| 7    | Quality: tests, rate limiting, Swagger                                         | TODO                                             |
 
-## Step 1 final state (done)
+## Step 1 results (done)
 
-Verified working by my tests:
+- Health routes are **outside** the `/api` prefix: `GET /health/live` returns `{"status":"ok"}`; `GET /health/ready` includes the database check. Everything else is under `/api`.
+- `GET /api/does-not-exist` returns the custom JSON 404 (`statusCode`, `error`, `path`, `requestId`). `GET /health` (no route, outside the prefix) returns Express's plain HTML 404: normal, not a bug.
+- CORS locked down (`origin: false`). For a frontend later use a specific origin, not `'*'`.
+- Minor quirk: the error body's `path` drops `/api` (Nest strips it from `req.url`). Optional fix: use `req.originalUrl` in the filter.
+- Skipped optional checks: x-request-id echo test, env validation crash test, Ctrl+C shutdown, Authorization header redaction.
 
-- `GET /health/live` returns 200, `x-request-id` header, `{"status":"ok"}`.
-- `GET /health/ready` returns `{"status":"ok","info":{},"error":{},"details":{}}` (empty because `this.health.check([])` has no checks yet; the DB check is added to that list in Step 2).
-- Health routes are **outside** the `/api` prefix. Everything else is under `/api`.
-- `GET /api/does-not-exist` returns the custom JSON 404 (`statusCode`, `error`, `path`, `requestId`).
-- `GET /health` (outside the prefix, no route) returns Express's plain HTML "Cannot GET". This is normal Nest behavior, not a bug.
-- CORS locked down: no `Access-Control-Allow-Origin` header. Later, for a frontend, use a specific origin (e.g. `app.enableCors({ origin: 'http://localhost:5173' })`), not `'*'`.
-- Known minor quirk: the error body's `path` drops the `/api` prefix (Nest strips it from `req.url`). Optional later fix: use `req.originalUrl` in the filter.
+## Step 2 state
 
-Optional Step 1 checks I **skipped** (run only if I ask): x-request-id echo test, env validation crash test (`$env:PORT="abc"`), Ctrl+C clean shutdown, Authorization header redaction in logs.
+### Done and working
 
-### Verified files (pasted by me this session)
+- Prisma 7.10.0 installed (an earlier `npx prisma init` pulled Prisma 8.0.0-rc.22, which was abandoned; `prisma@prev`/`@prisma/client@7` used instead). Harmless leftovers from that init: `"postinstall": "prisma skills sync || exit 0"` in package.json and folders `.agents`, `.claude`, `.cursor`, `.devin`.
+- npm warnings to ignore: `allow-scripts` notices, "9 vulnerabilities". **Never run `npm audit fix --force`.**
+- `.env` contains `PORT`/`LOG_LEVEL` etc., `DATABASE_URL="postgresql://postgres:<password>@localhost:5432/ecommerce"`, plus (added in part 9) `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD`. `.env` is git-ignored (confirmed).
+- Generated Prisma client lives in **`src/generated/prisma`** (moved inside `src/` so Nest's build output layout doesn't break). `/src/generated` was added to `.gitignore` by a command (not re-verified). Regenerate with `npx prisma generate` (Prisma 7 does not generate on `migrate dev`).
+- First migration `init` created all tables (confirmed). Schema valid, app boots, `/health/ready` DB check written.
+
+### Pending: seed (part 9)
+
+Files were given but I have not reported the result. Verify:
+
+1. `npm install bcryptjs` and `npm install -D tsx` done?
+2. `SEED_ADMIN_EMAIL=admin@example.com` and `SEED_ADMIN_PASSWORD` in `.env`?
+3. `npx prisma db seed` prints `Seed complete`?
+4. `psql -U postgres -p 5432 -d ecommerce -c "SELECT email, role FROM \"User\";" -c "SELECT name, \"priceCents\", stock FROM \"Product\";"` shows 1 admin and 5 products (last product has `stock: 0`)?
+   Also, `/health/ready` expected: `{"status":"ok","info":{"database":{"status":"up"}},"error":{},"details":{"database":{"status":"up"}}}` (I haven't seen the result of this test either).
+
+### Current files
+
+`prisma/schema.prisma`
+
+```prisma
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  CUSTOMER
+  ADMIN
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  FAILED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String
+  role         Role     @default(CUSTOMER)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  cart   Cart?
+  orders Order[]
+}
+
+model Product {
+  id          String   @id @default(uuid())
+  name        String
+  description String?
+  priceCents  Int
+  stock       Int      @default(0)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  cartItems  CartItem[]
+  orderItems OrderItem[]
+}
+
+model Cart {
+  id        String   @id @default(uuid())
+  userId    String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user  User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items CartItem[]
+}
+
+model CartItem {
+  id        String @id @default(uuid())
+  cartId    String
+  productId String
+  quantity  Int    @default(1)
+
+  cart    Cart    @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id])
+
+  @@unique([cartId, productId])
+}
+
+model Order {
+  id         String      @id @default(uuid())
+  userId     String
+  status     OrderStatus @default(PENDING)
+  totalCents Int
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+
+  user    User        @relation(fields: [userId], references: [id])
+  items   OrderItem[]
+  payment Payment?
+
+  @@index([userId])
+}
+
+model OrderItem {
+  id             String @id @default(uuid())
+  orderId        String
+  productId      String
+  quantity       Int
+  unitPriceCents Int
+
+  order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id])
+
+  @@index([orderId])
+}
+
+model Payment {
+  id                    String        @id @default(uuid())
+  orderId               String        @unique
+  status                PaymentStatus @default(PENDING)
+  amountCents           Int
+  stripeSessionId       String?       @unique
+  stripePaymentIntentId String?       @unique
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
+
+  order Order @relation(fields: [orderId], references: [id])
+}
+```
+
+Design notes: money is integer cents; `OrderItem.unitPriceCents` is a price snapshot; no cascade on `Order.user` / `OrderItem.product` (history is preserved); products are hidden with `isActive=false`, not deleted; `@@unique([cartId, productId])` means re-adding a product increases quantity.
+
+`prisma.config.ts`
+
+```ts
+import 'dotenv/config';
+import { defineConfig, env } from 'prisma/config';
+
+export default defineConfig({
+  schema: 'prisma/schema.prisma',
+  migrations: {
+    path: 'prisma/migrations',
+    seed: 'tsx prisma/seed.ts',
+  },
+  datasource: {
+    url: env('DATABASE_URL'),
+  },
+});
+```
+
+`src/config/env.ts`
+
+```ts
+import { z } from 'zod';
+
+export const envSchema = z.object({
+  NODE_ENV: z
+    .enum(['development', 'production', 'test'])
+    .default('development'),
+  PORT: z.coerce.number().default(3000),
+  LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
+  DATABASE_URL: z.url(),
+});
+
+export type Env = z.infer<typeof envSchema>;
+export const ENV = Symbol('ENV');
+```
+
+(Step 3 will add `JWT_SECRET`, expiry settings, etc. Seed variables are read directly by `prisma/seed.ts`, not through `envSchema`.)
+
+`src/config/config.module.ts` (global module providing `ENV`: `useFactory: () => envSchema.parse(process.env)`, exports `ENV`; not re-pasted but working).
+
+`src/prisma/prisma.service.ts`
+
+```ts
+import {
+  Inject,
+  Injectable,
+  OnModuleDestroy,
+  OnModuleInit,
+} from '@nestjs/common';
+import { PrismaPg } from '@prisma/adapter-pg';
+
+import { ENV, type Env } from '../config/env.js';
+import { PrismaClient } from '../generated/prisma/client.js';
+
+@Injectable()
+export class PrismaService
+  extends PrismaClient
+  implements OnModuleInit, OnModuleDestroy
+{
+  constructor(@Inject(ENV) env: Env) {
+    super({ adapter: new PrismaPg({ connectionString: env.DATABASE_URL }) });
+  }
+
+  async onModuleInit() {
+    await this.$connect();
+  }
+
+  async onModuleDestroy() {
+    await this.$disconnect();
+  }
+}
+```
+
+`src/prisma/prisma.module.ts`
+
+```ts
+import { Global, Module } from '@nestjs/common';
+
+import { PrismaService } from './prisma.service.js';
+
+@Global()
+@Module({
+  providers: [PrismaService],
+  exports: [PrismaService],
+})
+export class PrismaModule {}
+```
+
+`src/app.module.ts`
+
+```ts
+import { Module } from '@nestjs/common';
+import { APP_FILTER, APP_GUARD, APP_PIPE } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { LoggerModule } from 'nestjs-pino';
+import { ZodValidationPipe } from 'nestjs-zod';
+import { randomUUID } from 'node:crypto';
+
+import { AllExceptionsFilter } from './common/all-exceptions.filter.js';
+import { AppConfigModule } from './config/config.module.js';
+import { ENV, Env } from './config/env.js';
+import { HealthModule } from './health/health.module.js';
+import { PrismaModule } from './prisma/prisma.module.js';
+
+@Module({
+  imports: [
+    AppConfigModule,
+    LoggerModule.forRootAsync({
+      inject: [ENV],
+      useFactory: (env: Env) => ({
+        pinoHttp: {
+          level: env.LOG_LEVEL,
+          genReqId: (req, res) => {
+            const id = (req.headers['x-request-id'] as string) ?? randomUUID();
+            res.setHeader('x-request-id', id);
+            return id;
+          },
+          redact: ['req.headers.authorization', 'req.headers.cookie'],
+          transport:
+            env.NODE_ENV === 'development'
+              ? { target: 'pino-pretty' }
+              : undefined,
+        },
+      }),
+    }),
+    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 100 }]),
+    PrismaModule,
+    HealthModule,
+  ],
+  providers: [
+    { provide: APP_FILTER, useClass: AllExceptionsFilter },
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_PIPE, useClass: ZodValidationPipe },
+  ],
+})
+export class AppModule {}
+```
 
 `src/main.ts`
 
@@ -89,55 +365,7 @@ async function bootstrap() {
 await bootstrap();
 ```
 
-`src/app.module.ts`
-
-```ts
-import { Module } from '@nestjs/common';
-import { APP_FILTER, APP_GUARD, APP_PIPE } from '@nestjs/core';
-import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
-import { LoggerModule } from 'nestjs-pino';
-import { ZodValidationPipe } from 'nestjs-zod';
-import { randomUUID } from 'node:crypto';
-
-import { AllExceptionsFilter } from './common/all-exceptions.filter.js';
-import { AppConfigModule } from './config/config.module.js';
-import { ENV, Env } from './config/env.js';
-import { HealthModule } from './health/health.module.js';
-
-@Module({
-  imports: [
-    AppConfigModule,
-    LoggerModule.forRootAsync({
-      inject: [ENV],
-      useFactory: (env: Env) => ({
-        pinoHttp: {
-          level: env.LOG_LEVEL,
-          genReqId: (req, res) => {
-            const id = (req.headers['x-request-id'] as string) ?? randomUUID();
-            res.setHeader('x-request-id', id);
-            return id;
-          },
-          redact: ['req.headers.authorization', 'req.headers.cookie'],
-          transport:
-            env.NODE_ENV === 'development'
-              ? { target: 'pino-pretty' }
-              : undefined,
-        },
-      }),
-    }),
-    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 100 }]),
-    HealthModule,
-  ],
-  providers: [
-    { provide: APP_FILTER, useClass: AllExceptionsFilter },
-    { provide: APP_GUARD, useClass: ThrottlerGuard },
-    { provide: APP_PIPE, useClass: ZodValidationPipe },
-  ],
-})
-export class AppModule {}
-```
-
-`src/common/all-exceptions.filter.ts` (verified; uses `import { Request, Response } from 'express'`, which is fine)
+`src/common/all-exceptions.filter.ts`
 
 ```ts
 import {
@@ -179,15 +407,64 @@ export class AllExceptionsFilter implements ExceptionFilter {
 }
 ```
 
-`src/health/health.controller.ts` (working, routes `live` and `ready` confirmed)
+`src/health/prisma.health.ts`
+
+```ts
+import { Injectable } from '@nestjs/common';
+import { HealthIndicatorService } from '@nestjs/terminus';
+
+import { PrismaService } from '../prisma/prisma.service.js';
+
+@Injectable()
+export class PrismaHealthIndicator {
+  constructor(
+    private readonly healthIndicatorService: HealthIndicatorService,
+    private readonly prisma: PrismaService,
+  ) {}
+
+  async isHealthy(key: string) {
+    const indicator = this.healthIndicatorService.check(key);
+    try {
+      await this.prisma.$queryRaw`SELECT 1`;
+      return indicator.up();
+    } catch {
+      return indicator.down({ message: 'Database unreachable' });
+    }
+  }
+}
+```
+
+`src/health/health.module.ts`
+
+```ts
+import { Module } from '@nestjs/common';
+import { TerminusModule } from '@nestjs/terminus';
+
+import { HealthController } from './health.controller.js';
+import { PrismaHealthIndicator } from './prisma.health.js';
+
+@Module({
+  imports: [TerminusModule],
+  controllers: [HealthController],
+  providers: [PrismaHealthIndicator],
+})
+export class HealthModule {}
+```
+
+`src/health/health.controller.ts`
 
 ```ts
 import { Controller, Get } from '@nestjs/common';
 import { HealthCheck, HealthCheckService } from '@nestjs/terminus';
 
+import { PrismaHealthIndicator } from './prisma.health.js';
+
 @Controller('health')
 export class HealthController {
-  constructor(private readonly health: HealthCheckService) {}
+  constructor(
+    private readonly health: HealthCheckService,
+    private readonly prismaHealth: PrismaHealthIndicator,
+  ) {}
 
   // Liveness: "is the process running?" Never check the database here.
   @Get('live')
@@ -195,100 +472,102 @@ export class HealthController {
     return { status: 'ok' };
   }
 
-  // Readiness: "can I serve users?" The empty list [] is where
-  // database checks will go in Step 2.
+  // Readiness: "can I serve users?" Includes the database check.
   @Get('ready')
   @HealthCheck()
   ready() {
-    return this.health.check([]);
+    return this.health.check([() => this.prismaHealth.isHealthy('database')]);
   }
 }
 ```
 
-`src/health/health.module.ts`: verified earlier, imports `TerminusModule` (named import from `@nestjs/terminus`). `src/config/env.ts` and `src/config/config.module.ts` were not pasted, but the app runs with them.
-
-Reference `src/config/env.ts` (as designed; `DATABASE_URL: z.string().url()` is added in Step 2):
-
-```ts
-import { z } from 'zod';
-
-export const envSchema = z.object({
-  NODE_ENV: z
-    .enum(['development', 'production', 'test'])
-    .default('development'),
-  PORT: z.coerce.number().default(3000),
-  LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
-});
-
-export type Env = z.infer<typeof envSchema>;
-export const ENV = Symbol('ENV');
-```
-
-## Step 2 state (in progress)
-
-### PostgreSQL
-
-- Both native PostgreSQL 16 and 17 run. **PostgreSQL 17.11 is on port 5432 (USE THIS)**. PostgreSQL 16 is on port 5433 (ignore).
-- Database `ecommerce` **already exists** on port 5432.
-- `psql` not on PATH. Current session fix: `$env:Path += ";C:\Program Files\PostgreSQL\16\bin"` (the 16 client can connect to the 17 server). Permanent: `[Environment]::SetEnvironmentVariable("Path", [Environment]::GetEnvironmentVariable("Path","User") + ";C:\Program Files\PostgreSQL\16\bin","User")`, then reopen the terminal.
-- Connect: `psql -U postgres -p 5432 -d ecommerce`.
-
-### Prisma install (important history)
-
-- `npx prisma init` pulled **Prisma 8.0.0-rc.22** (a release candidate). Its `init` did not create `prisma/schema.prisma`, and generated a `prisma.config.ts` using `definePrismaConfig` (Prisma 8 API, undocumented in what I found). I **switched to Prisma 7** because it is documented.
-- Installed: `prisma@7.10.0` (dev, via `prisma@prev`), `@prisma/client@7`, `@prisma/adapter-pg@7`, `pg`, `dotenv`, `@types/pg`. `npx prisma --version` shows 7.10.0 for both `prisma` and `@prisma/client`. (First `npm install` of Prisma was slow/hanging; network was fine.)
-- `prisma.config.ts` (project root) was **replaced with the Prisma 7 version** and loads without error:
+`prisma/seed.ts` (upserts the admin by email; inserts 5 products only if the Product table is empty)
 
 ```ts
 import 'dotenv/config';
-import { defineConfig, env } from 'prisma/config';
+import { PrismaPg } from '@prisma/adapter-pg';
+import bcrypt from 'bcryptjs';
 
-export default defineConfig({
-  schema: 'prisma/schema.prisma',
-  migrations: {
-    path: 'prisma/migrations',
-  },
-  datasource: {
-    url: env('DATABASE_URL'),
-  },
+import { PrismaClient } from '../src/generated/prisma/client.js';
+
+const prisma = new PrismaClient({
+  adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
 });
+
+async function main() {
+  const email = process.env.SEED_ADMIN_EMAIL;
+  const password = process.env.SEED_ADMIN_PASSWORD;
+  if (!email || !password) {
+    throw new Error(
+      'SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD must be set in .env',
+    );
+  }
+
+  const passwordHash = await bcrypt.hash(password, 12);
+  await prisma.user.upsert({
+    where: { email },
+    update: {},
+    create: { email, passwordHash, role: 'ADMIN' },
+  });
+
+  if ((await prisma.product.count()) === 0) {
+    await prisma.product.createMany({
+      data: [
+        {
+          name: 'Wireless Mouse',
+          description: 'Ergonomic 2.4 GHz mouse',
+          priceCents: 1999,
+          stock: 50,
+        },
+        {
+          name: 'Mechanical Keyboard',
+          description: 'Tenkeyless, brown switches',
+          priceCents: 7999,
+          stock: 25,
+        },
+        {
+          name: 'USB-C Hub',
+          description: '7-in-1 hub with HDMI',
+          priceCents: 3499,
+          stock: 40,
+        },
+        {
+          name: 'Laptop Stand',
+          description: 'Adjustable aluminium stand',
+          priceCents: 2999,
+          stock: 30,
+        },
+        {
+          name: 'Webcam 1080p',
+          description: 'Full HD webcam with microphone',
+          priceCents: 4999,
+          stock: 0,
+        },
+      ],
+    });
+  }
+
+  console.log('Seed complete');
+}
+
+main()
+  .catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+  })
+  .finally(() => prisma.$disconnect());
 ```
 
-- Prisma 7 requires a **driver adapter** (`@prisma/adapter-pg`) and ESM (`"type": "module"` in `package.json`; not yet re-verified).
-- Leftovers from the Prisma 8 `init`, harmless: a `"postinstall": "prisma skills sync || exit 0"` script in `package.json`, and folders `.agents`, `.claude`, `.cursor`, `.devin` (AI-tool skill files). Can be removed later if I want.
-- npm warnings to ignore for now: `allow-scripts` notices for `@prisma/engines` and `prisma`; "9 vulnerabilities". **Do NOT run `npm audit fix --force`.**
-- To verify at some point: that `package.json` lists `prisma` and `@prisma/client` at `^7.x` (not 8 rc).
-
-### Immediate next action (pending on me)
-
-1. I add this line to `.env` (real password, keep existing lines): `DATABASE_URL="postgresql://postgres:YOUR_PASSWORD@localhost:5432/ecommerce"` (if my password has special characters like `@ # / %`, help me URL-encode them). Don't ask me to paste the password.
-2. I confirm `.env` is git-ignored: `Select-String -Path .gitignore -Pattern "^\.env"` should print a line. If not, give me a complete `.gitignore`.
-
-### Then, remaining Step 2 parts (one at a time)
-
-1. Create `prisma/schema.prisma` (Prisma 7 style: `generator client { provider = "prisma-client"  output = "../generated/prisma" }` and `datasource db { provider = "postgresql" }`; decide the output folder and add it to `.gitignore`), with the initial models.
-2. Add `DATABASE_URL: z.string().url()` to `src/config/env.ts`.
-3. First migration: `npx prisma migrate dev --name init`, then `npx prisma generate`.
-4. `PrismaService` (using `PrismaPg` adapter) and `PrismaModule` (global), connect/disconnect on app lifecycle.
-5. Add the database check to `/health/ready` (Terminus Prisma/DB indicator; `info` and `details` will then show it).
-6. Seed script.
-
-## Other project files seen in the root
-
-`PROJECT_GUIDE.md`, `test/`, `vitest.config.ts`, `vitest.config.e2e.ts`, `.oxlintrc.json`, `.prettierrc`, `nest-cli.json`, `tsconfig.json`, `tsconfig.build.json`. `package.json` script `start:dev` should be `nest start --watch --env-file=.env`.
+`package.json`: only `start:dev` was changed by me to `nest start --watch --env-file=.env`. Packages were added by npm commands (full file not re-pasted this session). Other root files: `PROJECT_GUIDE.md`, `test/`, `vitest.config.ts`, `vitest.config.e2e.ts`, `.oxlintrc.json`, `.prettierrc`, `nest-cli.json`, `tsconfig.json`, `tsconfig.build.json`.
 
 ## Known setup issues and decisions
 
-- `nestjs-zod@5.5.0` declares peers for Nest 10/11 only, installed with legacy peer deps (`.npmrc` now exists). If nestjs-zod fails at runtime, fall back to a small custom `ZodValidationPipe` (a class implementing `PipeTransform` that calls `schema.safeParse` and throws `BadRequestException`) used per route, and remove the `APP_PIPE` provider.
-- `TerminusModule` is a **named** import: `import { TerminusModule } from '@nestjs/terminus';`.
-- If `import helmet from 'helmet'` errors, add `"esModuleInterop": true` to tsconfig `compilerOptions`. If `express` types are missing: `npm i -D @types/express`.
-- Stack Builder (Postgres installer extra) is not needed.
-
-## Concepts already covered (re-explain simply only if I ask)
-
-Fail-fast env validation; controller vs service; `ENV` Symbol injection token; `APP_FILTER/APP_GUARD/APP_PIPE` global registration; live vs ready; helmet; CORS; global prefix and `exclude`; shutdown hooks; request IDs; log redaction; dependency injection (`HealthCheckService` comes from `TerminusModule`, no custom service needed); `main.ts` line by line.
+- `nestjs-zod@5.5.0` declares peers for Nest 10/11 only; `.npmrc` handles it. If it fails at runtime, fall back to a custom `ZodValidationPipe` (`PipeTransform` using `schema.safeParse`, throwing `BadRequestException`) per route and remove the `APP_PIPE` provider.
+- `TerminusModule` is a **named** import. Terminus 12: a thrown error inside an indicator no longer gives 503; indicators must return `indicator.down(...)`.
+- If `import helmet from 'helmet'` errors, add `"esModuleInterop": true` to tsconfig. If `express` types are missing: `npm i -D @types/express`.
+- Prisma 7: needs the `PrismaPg` driver adapter, an ESM project, `prisma.config.ts` for the datasource URL, and a manual `npx prisma generate`.
 
 ## Next action for the new session
 
-1. Greet me briefly, say I'm on **Step 2, part 4 (DATABASE_URL in .env)**, and ask only whether I've added the `DATABASE_URL` line and whether the `.gitignore` check printed `.env`.
-2. Then continue with the Step 2 list above, one step at a time, starting with `prisma/schema.prisma`. Search the current Prisma 7 docs before writing any Prisma code.
+1. Say I'm on **Step 2, part 9 (seed) to finish**, and ask me only: did `npx prisma db seed` print `Seed complete`, and did `/health/ready` show the database as `up`? (If I say yes, mark Step 2 done.)
+2. Then start **Step 3: Auth.** Suggested plan, delivered as complete files with few round-trips: install `@nestjs/jwt` (and a passport-free JWT guard, or `@nestjs/passport` + `passport-jwt` after checking Nest 12 compatibility in the docs); add `JWT_SECRET` and `JWT_EXPIRES_IN` to `env.ts` and `.env`; `UsersModule`/`AuthModule`; `POST /api/auth/signup` and `POST /api/auth/login` (zod DTOs via nestjs-zod, bcryptjs hashing, email uniqueness error handling); a global `JwtAuthGuard` with a `@Public()` decorator; a `RolesGuard` with `@Roles('ADMIN')`; `GET /api/auth/me`; curl tests for each.
