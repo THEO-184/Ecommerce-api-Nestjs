@@ -8,6 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { AuthModule } from './auth/auth.module.js';
 import { JwtAuthGuard } from './auth/jwt-auth.guard.js';
 import { RolesGuard } from './auth/roles.guard.js';
+import { CartModule } from './cart/cart.module.js';
 import { AllExceptionsFilter } from './common/all-exceptions.filter.js';
 import { AppConfigModule } from './config/config.module.js';
 import { ENV, Env } from './config/env.js';
@@ -40,6 +41,7 @@ import { ProductsModule } from './products/products.module.js';
     HealthModule,
     PrismaModule,
     AuthModule,
+    CartModule,
     ProductsModule,
   ],
   providers: [
