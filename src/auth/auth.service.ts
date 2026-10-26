@@ -59,6 +59,9 @@ export class AuthService {
   private async issueToken(user: { id: string; email: string; role: AppRole }) {
     const payload: JwtPayload = { role: user.role, sub: user.id };
     const token = await this.jwtService.signAsync(payload);
-    return { accessToken: token, user };
+    return {
+      accessToken: token,
+      user: { id: user.id, email: user.email, role: user.role },
+    };
   }
 }

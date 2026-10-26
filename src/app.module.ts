@@ -13,6 +13,7 @@ import { AppConfigModule } from './config/config.module.js';
 import { ENV, Env } from './config/env.js';
 import { HealthModule } from './health/health.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
+import { ProductsModule } from './products/products.module.js';
 
 @Module({
   imports: [
@@ -39,6 +40,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
     HealthModule,
     PrismaModule,
     AuthModule,
+    ProductsModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
