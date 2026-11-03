@@ -43,20 +43,20 @@ Modular monolith: Auth, Users, Products, Cart, Orders/Payments modules; one Post
 
 ## Roadmap
 
-| Step | Focus                                                                 | Status                                                                              |
-| ---- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| 1    | Foundation (config, logging, error filter, health, shutdown)          | DONE, committed                                                                     |
-| 2    | Prisma: schema, migration, PrismaService, health DB check, seed       | DONE, committed                                                                     |
-| 3    | Auth: signup/login, JWT, global guards, roles, `/me`                  | DONE, committed                                                                     |
-| 4    | Products: public list/search/detail, admin create/update/stock/delete | DONE (commit assumed made; verify with `git log --oneline -3`)                      |
-| 5    | Cart: get/add/update/remove/clear                                     | DONE (tests passed per me; commit commands given at wrap-up, verify with `git log`) |
-| 6    | Checkout + Stripe: orders, transactions, webhooks                     | TODO (next)                                                                         |
-| 7    | Quality: tests, Swagger, hardening                                    | TODO                                                                                |
+| Step | Focus                                                                                                                                                                           | Status          |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| 1    | Foundation (config, logging, error filter, health, shutdown)                                                                                                                    | DONE, committed |
+| 2    | Prisma: schema, migration, PrismaService, health DB check, seed                                                                                                                 | DONE, committed |
+| 3    | Auth: signup/login, JWT, global guards, roles, `/me`                                                                                                                            | DONE, committed |
+| 4    | Products: public list/search/detail, admin create/update/stock/delete                                                                                                           | DONE, committed |
+| 5    | Cart: get/add/update/remove/clear                                                                                                                                               | DONE, committed |
+| 6    | Checkout + Stripe, in parts: **1** orders (checkout/list/view/cancel) DONE, committed; **2** Stripe Checkout Session + Payment row: NEXT; **3** webhook + expiry handling: TODO | IN PROGRESS     |
+| 7    | Quality: tests, Swagger, hardening                                                                                                                                              | TODO            |
 
 ## Project layout (src/)
 
 - `main.ts`: helmet, CORS locked (`origin: false`), global prefix `api` excluding `health/live` and `health/ready`, shutdown hooks, listens on `env.PORT`. (Step 6 will need `rawBody: true` in `NestFactory.create` for the Stripe webhook.)
-- `app.module.ts`: imports `AppConfigModule`, `LoggerModule` (pino; request id from `x-request-id` or UUID; redacts authorization/cookie; pretty in development), `ThrottlerModule` (100/min), `PrismaModule`, `AuthModule`, `ProductsModule`, `CartModule`, `HealthModule`. Global providers: `APP_FILTER` AllExceptionsFilter; `APP_GUARD` ThrottlerGuard, JwtAuthGuard, RolesGuard (in that order); `APP_PIPE` ZodValidationPipe.
+- `app.module.ts`: imports `AppConfigModule`, `LoggerModule` (pino; request id from `x-request-id` or UUID; redacts authorization/cookie; pretty in development), `ThrottlerModule` (100/min), `PrismaModule`, `AuthModule`, `ProductsModule`, `CartModule`, `OrdersModule`, `HealthModule`. Global providers: `APP_FILTER` AllExceptionsFilter; `APP_GUARD` ThrottlerGuard, JwtAuthGuard, RolesGuard (in that order); `APP_PIPE` ZodValidationPipe.
 - `config/env.ts`: zod `envSchema`, `Env` type, `ENV` Symbol. Vars: `NODE_ENV`, `PORT`, `LOG_LEVEL`, `DATABASE_URL`, `JWT_SECRET` (min 32), `JWT_EXPIRES_IN_SECONDS` (default 900). `config/config.module.ts`: global, provides `ENV` (fails fast).
 - `common/all-exceptions.filter.ts`: JSON `{ statusCode, error, path, requestId }`; logs 5xx (the real cause of a 500 is in the server terminal, find it by `requestId`). `path` drops `/api` (optional fix: `req.originalUrl`).
 - `prisma/`: `PrismaService` extends the generated client with the `PrismaPg` adapter; `PrismaModule` is global. Generated client in `src/generated/prisma` (gitignored `/src/generated`), import `'../generated/prisma/client.js'`.
@@ -69,6 +69,12 @@ Modular monolith: Auth, Users, Products, Cart, Orders/Payments modules; one Post
 - `cart/`: `cart.dto.ts`, `cart.service.ts`, `cart.controller.ts`, `cart.module.ts`. All routes need a login (any role); the user id always comes from `@CurrentUser()`.
   - `GET /api/cart`; `POST /api/cart/items` `{productId, quantity}` (200; adds to existing line; max 99 per item; 409 if above stock; 404 if product inactive/missing); `PATCH /api/cart/items/:productId` `{quantity}` (404 if not in cart); `DELETE /api/cart/items/:productId` (idempotent); `DELETE /api/cart` (empty it).
   - Cart row created lazily with `upsert` on unique `userId`. Responses are built server-side by `view(cart.id)`: items with `unitPriceCents`, `lineTotalCents`, `isAvailable`, plus `itemCount` and `subtotalCents`. Stock is checked but **not reserved**; checkout (Step 6) is the binding check.
+
+- `orders/` (Step 6 part 1): `orders.dto.ts` (`:id` param, list query `page`/`limit`), `orders.service.ts`, `orders.controller.ts`, `orders.module.ts`. All routes need a login.
+  - `POST /api/orders/checkout` (`@Throttle` 10/min): one interactive `$transaction`: load the cart, **claim the cart lines first** (`deleteMany`, count must match, else 409), process products sorted by id (consistent lock order), atomic stock decrement with `updateMany` where `isActive` and `stock >= qty` (409 and full rollback if any fails), create `Order` (PENDING) with `OrderItem`s holding `unitPriceCents` snapshots, return the order view. Empty cart gives 400. Stock is **reserved at checkout**.
+  - `GET /api/orders` (own, newest first, paginated), `GET /api/orders/:id` (own; ADMIN can read any; someone else's gives 404, not 403), `POST /api/orders/:id/cancel` (own or ADMIN; guarded transition `updateMany` where `status=PENDING`; restores stock; 409 if not PENDING).
+  - Order view: `{id, status, totalCents, createdAt, items:[{productId, name, unitPriceCents, quantity, lineTotalCents}]}`.
+  - Not built yet: Stripe, `Payment` rows, admin order listing, cleanup of abandoned PENDING orders.
 
 ## Database (prisma/schema.prisma)
 
@@ -93,7 +99,8 @@ Generator `prisma-client`, output `../src/generated/prisma`; datasource `postgre
 - Inject `PrismaService`, never `PrismaClient` (error "can't resolve dependencies of X (?)", class named `t`).
 - Controller route paths and service method names must match what the other file calls (`@Get('me')`; `cart.updateItem`). `view()` takes the **cart id**, never the user id (wrong id gave a Prisma P2025 and a 500).
 - Never return a whole database row from a service (login once leaked `passwordHash`).
-- `orderBy` with several fields needs one object per field: `[{createdAt:'desc'},{id:'asc'}]`.
+- `orderBy` with several fields needs one object per field: `[{createdAt:'desc'},{id:'asc'}]`. My saved files got this wrong twice (products list, orders list): TypeScript does not catch it, Prisma fails at runtime with a 500 and the log says "Expected ...OrderByWithRelationInput[]".
+- When pasting test commands, each command must be on its own line (two on one line gives a ParserError). Re-running an `Api POST /cart/items` line twice doubles the quantity.
 - An empty variable in a curl test (expired token, placeholder password) shows up as 401/404 on later calls; check the first failing call.
 - `/health` (no route, outside the prefix) returns Express's HTML 404: normal.
 - Prisma 8.0.0-rc.22 was tried and abandoned; stay on Prisma 7. Leftovers: a `postinstall` script (`prisma skills sync || exit 0`) and folders `.agents`, `.claude`, `.cursor`, `.devin` (should be gitignored; confirm with `git status --short`).
@@ -103,7 +110,9 @@ Generator `prisma-client`, output `../src/generated/prisma`; datasource `postgre
 ## Test status
 
 - Verified: health, 404 JSON shape, CORS header absent, seed data, products public/admin flow (create, update, stock 409/ok, soft delete 204 then 404), role checks (customer 403, no token 401), cart flow (get empty, add, merge, out-of-stock 409, over-stock 409, update, remove, validation 400, clear).
-- Never reported to me: signup 201/409 and `/me` 401 without a token (low risk), optional Step 1 checks (x-request-id echo, env crash test, Ctrl+C shutdown, log redaction). Automated tests do not exist yet (Step 7).
+- Orders (Step 6 part 1) verified: checkout gives a PENDING order with correct total and price snapshot, stock decremented, cart emptied; `GET /orders/:id` 200; cancel 200 then 409 on repeat; stock restored (25). `GET /orders` list returned 500 because of the `orderBy` object bug; a fixed `orders.service.ts` was given, **re-test result not reported to me yet**.
+- **Not yet reported to me:** order test 3 (checkout with insufficient stock gives 409 and the cart still holds its items = rollback proof), test 4 (other customer gets 404 on someone's order, admin gets 200), empty-cart checkout 400.
+- Never reported: signup 201/409 and `/me` 401 without a token (low risk), optional Step 1 checks (x-request-id echo, env crash test, Ctrl+C shutdown, log redaction). Automated tests do not exist yet (Step 7).
 
 ## Concepts already taught (don't repeat; build on them)
 
@@ -114,15 +123,12 @@ Generator `prisma-client`, output `../src/generated/prisma`; datasource `postgre
 - Prisma 7 (adapter, config file, manual generate), migrations, integer cents, price snapshots, soft delete.
 - Auth: bcrypt and the 72 byte limit, uniform login errors, timing equalisation, stateless JWT (no revocation, stale role until expiry), `@Public()/@Roles()` metadata via `Reflector`.
 - Products/cart: validation per input source, stable pagination (unique tie-breaker, count+list in a transaction), atomic conditional update to avoid overselling, owner-scoped resources (user id from the token only), lazy creation with `upsert`, compound unique keys, server-computed totals, mapping Prisma errors (P2025, P2002) to HTTP codes, never returning whole DB rows.
+- Orders: interactive transactions (`$transaction(async tx => ...)`, everything on `tx`, any throw rolls back), claim-then-process against concurrent checkouts, consistent lock ordering to avoid deadlocks, guarded state transitions (`updateMany` with a status condition: only one concurrent caller wins), 404 instead of 403 for other users' resources.
 
-## Next action for the new session: Step 6 (Checkout + Stripe)
+## Next action for the new session: Step 6 part 2 (Stripe payment)
 
-1. Say I'm at the start of **Step 6**. Ask me only: do I have a Stripe account with **test mode** keys (secret key `sk_test_...`), and am I OK installing the Stripe CLI on Windows for local webhook testing (no Docker)? Never ask me to paste the keys; they go in `.env` as `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` and into `envSchema`.
-2. **Search the current Stripe docs first** (Checkout Sessions, webhook signature verification, Node SDK ESM usage, Stripe CLI `listen`), and check Nest 12 raw body support (`rawBody: true`).
-3. Planned design (complete files, commit at the end):
-   - `POST /api/orders/checkout` (any logged-in user): in one `$transaction`, load the cart, validate every item (active, enough stock), decrement stock with the atomic `updateMany ... stock >= qty` pattern (fail with 409 and roll back if any item fails), create `Order` (PENDING) + `OrderItem`s with `unitPriceCents` snapshots, clear the cart; then create a Stripe Checkout Session (amounts in cents, `client_reference_id`/metadata = order id), store `Payment` with `stripeSessionId`, return the session URL.
-   - `POST /api/payments/webhook` (`@Public()`, raw body, verify the Stripe signature, no throttling issues): handle `checkout.session.completed` (order PAID, payment SUCCEEDED) and `checkout.session.expired`/failure (order CANCELLED/FAILED, restore stock); must be **idempotent** (Stripe retries; use unique Stripe ids and status checks).
-   - `GET /api/orders` (own orders) and `GET /api/orders/:id` (own only; admin may see any); optional admin `GET /api/admin/orders`.
-   - Stock is reserved at checkout; unpaid orders must release it (expiry handling, optionally a scheduled cleanup later).
-   - Tests: curl for checkout (409 on stock failure, success returns a Stripe URL), Stripe CLI `stripe listen --forward-to localhost:3000/api/payments/webhook` plus `stripe trigger` / paying with test card 4242 4242 4242 4242, verify order and payment rows in psql.
-   - Then the Step 6 wrap-up (rule 14) and commit.
+1. Say I'm at **Step 6, part 2**. Ask me only: is `STRIPE_SECRET_KEY` (test mode, `sk_test_...`) in my `.env` and is the Stripe CLI installed? Never ask me to paste keys. First (optionally) ask me to re-run the not-yet-reported order tests (3: rollback on insufficient stock, 4: ownership) and the `GET /orders` list.
+2. **Search the current Stripe docs first** (Checkout Sessions API, Node SDK in an ESM project, session expiry, webhook signature verification, Stripe CLI `listen`/`trigger`) and check Nest 12 raw body support (`rawBody: true` in `NestFactory.create`) before writing any Stripe code.
+3. **Part 2 plan** (complete files, then commit): add `stripe` package; add `STRIPE_SECRET_KEY` (and later `STRIPE_WEBHOOK_SECRET`, plus success/cancel URLs) to `envSchema` and `.env`; a `PaymentsModule` with a `StripeService`; `POST /api/orders/:id/pay` (owner only, order must be PENDING): create a Stripe Checkout Session (line items from the order's snapshot prices in cents, `client_reference_id`/metadata = order id, an expiry time), upsert a `Payment` row (PENDING, `stripeSessionId`, `amountCents`), return the session URL. Make it idempotent (reuse the open session for the same order). Cancelling an order should also expire its open Stripe session.
+4. **Part 3 plan**: `POST /api/payments/webhook` (`@Public()`, raw body, verify signature): `checkout.session.completed` marks order PAID and payment SUCCEEDED with a guarded `updateMany` where status is PENDING; `checkout.session.expired` cancels the order and restores stock (same code path as cancel); idempotent on Stripe retries. Test with `stripe listen --forward-to localhost:3000/api/payments/webhook`, `stripe trigger`, and test card 4242 4242 4242 4242; verify rows in psql. Optional later: scheduled cleanup of abandoned PENDING orders that never created a session.
+5. After part 3: Step 6 wrap-up (rule 14), then commit.

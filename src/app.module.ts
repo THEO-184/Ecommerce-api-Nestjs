@@ -13,6 +13,7 @@ import { AllExceptionsFilter } from './common/all-exceptions.filter.js';
 import { AppConfigModule } from './config/config.module.js';
 import { ENV, Env } from './config/env.js';
 import { HealthModule } from './health/health.module.js';
+import { OrdersModule } from './orders/orders.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { ProductsModule } from './products/products.module.js';
 
@@ -43,6 +44,7 @@ import { ProductsModule } from './products/products.module.js';
     AuthModule,
     CartModule,
     ProductsModule,
+    OrdersModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
