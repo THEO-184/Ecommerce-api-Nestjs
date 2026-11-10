@@ -9,6 +9,14 @@ export const envSchema = z.object({
   DATABASE_URL: z.url(),
   JWT_SECRET: z.string().min(32),
   JWT_EXPIRES_IN_SECONDS: z.coerce.number().int().positive().default(900),
+  PAYSTACK_SECRET_KEY: z.string().min(10),
+  PAYSTACK_CURRENCY: z
+    .string()
+    .regex(/^[A-Z]{3}$/)
+    .default('GHS'),
+  PAYSTACK_CALLBACK_URL: z
+    .url()
+    .default('http://localhost:3000/api/payments/callback'),
 });
 
 export type Env = z.infer<typeof envSchema>;

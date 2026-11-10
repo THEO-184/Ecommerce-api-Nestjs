@@ -14,6 +14,7 @@ import { AppConfigModule } from './config/config.module.js';
 import { ENV, Env } from './config/env.js';
 import { HealthModule } from './health/health.module.js';
 import { OrdersModule } from './orders/orders.module.js';
+import { PaymentsModule } from './payments/payments.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { ProductsModule } from './products/products.module.js';
 
@@ -45,6 +46,7 @@ import { ProductsModule } from './products/products.module.js';
     CartModule,
     ProductsModule,
     OrdersModule,
+    PaymentsModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
